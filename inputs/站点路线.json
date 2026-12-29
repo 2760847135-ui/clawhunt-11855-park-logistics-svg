@@ -1,0 +1,40 @@
+{
+  "meta": {
+    "title": "星澜智造园区 · 物流配送 SVG 拓扑地图可视化",
+    "scenario": "地图可视化（Visual Coding SVG 与动画）",
+    "difficulty": "中等",
+    "viewBox": "0 0 960 600",
+    "coordinate_system": "像素坐标，左上角为原点，单位 px",
+    "license": "CC0-1.0"
+  },
+  "stations": [
+    {"id": "S01", "name": "中央枢纽", "category": "hub", "x": 480, "y": 300, "throughput": 100},
+    {"id": "S02", "name": "北门仓", "category": "warehouse", "x": 300, "y": 110, "throughput": 72},
+    {"id": "S03", "name": "东北装卸口", "category": "dock", "x": 700, "y": 120, "throughput": 58},
+    {"id": "S04", "name": "东环仓", "category": "warehouse", "x": 820, "y": 260, "throughput": 80},
+    {"id": "S05", "name": "东南装卸口", "category": "dock", "x": 760, "y": 460, "throughput": 64},
+    {"id": "S06", "name": "南门枢纽", "category": "hub", "x": 470, "y": 510, "throughput": 92},
+    {"id": "S07", "name": "西南仓", "category": "warehouse", "x": 220, "y": 470, "throughput": 70},
+    {"id": "S08", "name": "西装卸口", "category": "dock", "x": 130, "y": 320, "throughput": 55},
+    {"id": "S09", "name": "西北仓", "category": "warehouse", "x": 210, "y": 160, "throughput": 68},
+    {"id": "S10", "name": "研发楼配载点", "category": "dock", "x": 600, "y": 240, "throughput": 48},
+    {"id": "S11", "name": "冷链仓", "category": "warehouse", "x": 350, "y": 380, "throughput": 76},
+    {"id": "S12", "name": "成品发运口", "category": "dock", "x": 620, "y": 400, "throughput": 85}
+  ],
+  "routes": [
+    {"id": "R01", "name": "中央—北门干线", "category": "trunk", "from": "S01", "to": "S02", "d": "M 480 300 Q 390 190 300 110"},
+    {"id": "R02", "name": "中央—东北干线", "category": "trunk", "from": "S01", "to": "S03", "d": "M 480 300 Q 590 190 700 120"},
+    {"id": "R03", "name": "中央—东环干线", "category": "trunk", "from": "S01", "to": "S04", "d": "M 480 300 Q 660 290 820 260"},
+    {"id": "R04", "name": "北门—西北支线", "category": "feeder", "from": "S02", "to": "S09", "d": "M 300 110 Q 250 130 210 160"},
+    {"id": "R05", "name": "西北—西装卸支线", "category": "feeder", "from": "S09", "to": "S08", "d": "M 210 160 Q 160 230 130 320"},
+    {"id": "R06", "name": "西装卸—西南支线", "category": "feeder", "from": "S08", "to": "S07", "d": "M 130 320 Q 160 410 220 470"},
+    {"id": "R07", "name": "西南—南门支线", "category": "feeder", "from": "S07", "to": "S06", "d": "M 220 470 Q 340 500 470 510"},
+    {"id": "R08", "name": "南门—东南干线", "category": "trunk", "from": "S06", "to": "S05", "d": "M 470 510 Q 620 510 760 460"},
+    {"id": "R09", "name": "东南—东环支线", "category": "feeder", "from": "S05", "to": "S04", "d": "M 760 460 Q 810 370 820 260"},
+    {"id": "R10", "name": "中央—研发快线", "category": "express", "from": "S01", "to": "S10", "d": "M 480 300 Q 540 250 600 240"},
+    {"id": "R11", "name": "研发—发运快线", "category": "express", "from": "S10", "to": "S12", "d": "M 600 240 Q 620 320 620 400"},
+    {"id": "R12", "name": "中央—冷链支线", "category": "feeder", "from": "S01", "to": "S11", "d": "M 480 300 Q 410 350 350 380"},
+    {"id": "R13", "name": "冷链—南门支线", "category": "feeder", "from": "S11", "to": "S06", "d": "M 350 380 Q 410 460 470 510"},
+    {"id": "R14", "name": "发运—东南快线", "category": "express", "from": "S12", "to": "S05", "d": "M 620 400 Q 700 420 760 460"}
+  ]
+}

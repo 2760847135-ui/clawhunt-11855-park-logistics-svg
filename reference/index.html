@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星澜智造园区 · 物流配送 SVG 拓扑地图可视化</title>
+<style>
+:root {
+  --bg: #0B1220;
+  --panel: #17243A;
+  --grid: #1E2F49;
+  --text: #E2E8F0;
+  --muted: #94A3B8;
+  --trunk: #38BDF8;
+  --feeder: #64748B;
+  --express: #F59E0B;
+  --hub: #F59E0B;
+  --warehouse: #38BDF8;
+  --dock: #34D399;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; max-width: 100%; overflow-x: hidden;
+  background: var(--bg); color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.app { width: min(1120px, 100%); margin: 0 auto; padding: 16px 14px 26px; }
+.topbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 16px; border: 1px solid var(--grid); border-radius: 14px;
+  background: linear-gradient(135deg, #132038 0%, #0F192B 100%);
+}
+.brand { min-width: 0; }
+.brand h1 { margin: 0; font-size: clamp(16px, 2.4vw, 22px); font-weight: 700; letter-spacing: .4px; }
+.brand p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.badge {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 8px;
+  padding: 3px 9px; border: 1px solid #2C496B; border-radius: 999px;
+  font-size: 11px; color: #7DD3FC; background: rgba(56, 189, 248, .08);
+}
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--dock); }
+.stats { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 340px; }
+.stat {
+  flex: 1 1 82px; min-width: 76px; padding: 8px 10px; border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--grid);
+}
+.stat b { display: block; font-size: 18px; line-height: 1.2; color: var(--trunk); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 11px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.filter-group {
+  flex: 1 1 300px; min-width: 0; padding: 10px 12px;
+  border: 1px solid var(--grid); border-radius: 12px; background: #101B2E;
+}
+.filter-group h2 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .4px; }
+.chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+  border: 1px solid #2A3E5C; border-radius: 999px; background: var(--panel);
+  font-size: 12px; color: var(--text); cursor: pointer; user-select: none; min-width: 0;
+}
+.chip:hover { border-color: #4A6D99; }
+.chip input { margin: 0; width: 14px; height: 14px; accent-color: var(--trunk); flex: none; }
+.swatch { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.reset-btn {
+  align-self: flex-end; padding: 8px 14px; border-radius: 10px;
+  border: 1px solid #2A3E5C; background: var(--panel); color: var(--text);
+  font-size: 12px; cursor: pointer;
+}
+.reset-btn:hover { border-color: var(--trunk); color: var(--trunk); }
+.stage {
+  position: relative; width: 100%; border: 1px solid var(--grid);
+  border-radius: 14px; overflow: hidden; background: var(--bg);
+}
+#map { display: block; width: 100%; height: auto; }
+.tooltip {
+  position: absolute; z-index: 5; pointer-events: none;
+  min-width: 168px; max-width: min(236px, calc(100% - 16px));
+  padding: 10px 12px; border-radius: 10px; border: 1px solid #33547A;
+  background: rgba(15, 26, 45, .97); box-shadow: 0 10px 28px rgba(0, 0, 0, .55);
+  font-size: 12px; line-height: 1.55; opacity: 0; visibility: hidden;
+}
+.tooltip.is-visible { opacity: 1; visibility: visible; }
+.tt-title { font-size: 13px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 7px; }
+.tt-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.tt-id { margin-left: auto; font-size: 11px; color: var(--muted); font-weight: 400; }
+.tooltip dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 7px 0 0; }
+.tooltip dt { color: var(--muted); }
+.tooltip dd { margin: 0; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+.legend {
+  display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px;
+  padding: 10px 14px; border: 1px solid var(--grid); border-radius: 12px;
+  background: #101B2E; font-size: 12px; color: var(--muted);
+}
+.legend-group { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.legend-group > strong { font-weight: 600; color: var(--muted); }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+.legend-line { width: 20px; height: 3px; border-radius: 2px; }
+.legend-dot { width: 9px; height: 9px; border-radius: 50%; }
+.status {
+  margin-top: 10px; font-size: 12px; color: var(--muted);
+  display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
+}
+.status b { color: #7DD3FC; font-weight: 600; }
+.hint { margin: 6px 0 0; font-size: 11px; color: var(--muted); }
+
+/* SVG 图层样式 */
+.route { fill: none; stroke-linecap: round; stroke-width: 3.2; cursor: pointer; }
+.route--trunk { stroke: var(--trunk); }
+.route--feeder { stroke: var(--feeder); }
+.route--express { stroke: var(--express); }
+.route.is-highlight { stroke-width: 6; filter: url(#glow); }
+.route-flow { fill: none; stroke-linecap: round; stroke-width: 2; stroke-dasharray: 8 16; opacity: 0; pointer-events: none; }
+.route-flow--trunk { stroke: #BAE6FD; }
+.route-flow--feeder { stroke: #CBD5E1; }
+.route-flow--express { stroke: #FDE68A; }
+.route-flow.is-flowing { opacity: .9; animation: dash-flow 3s linear infinite; }
+@keyframes dash-flow { to { stroke-dashoffset: -48; } }
+.route-hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: pointer; }
+.station { cursor: pointer; }
+.station-halo { opacity: .18; }
+.station-core { stroke: var(--bg); stroke-width: 2.4; }
+.station--hub .station-core, .station--hub .station-halo { fill: var(--hub); }
+.station--warehouse .station-core, .station--warehouse .station-halo { fill: var(--warehouse); }
+.station--dock .station-core, .station--dock .station-halo { fill: var(--dock); }
+.station-label {
+  font-size: 12px; font-weight: 600; fill: var(--text);
+  paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round;
+  pointer-events: none;
+}
+.station.is-highlight .station-halo { opacity: .45; r: 20; }
+.station.is-highlight .station-core { stroke: #FFFFFF; }
+.station.is-highlight .station-label { fill: #FFFFFF; font-size: 13px; }
+.cargo-dot { opacity: 0; pointer-events: none; }
+.cargo-dot.is-active { opacity: 1; }
+.is-dim { opacity: .12 !important; }
+.is-filtered { opacity: .12 !important; pointer-events: none !important; }
+.route:focus-visible, .station:focus-visible { outline: none; }
+.route:focus-visible { stroke-width: 6; filter: url(#glow); }
+.station:focus-visible .station-core { stroke: #FFFFFF; stroke-width: 3.5; }
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; }
+  .cargo-dot { opacity: 0 !important; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1>星澜智造园区 · 物流配送 SVG 拓扑地图</h1>
+      <p>虚构智能制造园区闭环配送网络 · 12 站点 / 14 线路 · 深色夜景视图</p>
+      <span class="badge">原创虚构数据 · CC0-1.0</span>
+    </div>
+    <div class="stats" id="stats" aria-label="网络统计"></div>
+  </header>
+
+  <section class="controls" aria-label="分类筛选">
+    <div class="filter-group">
+      <h2>站点分类筛选（多选）</h2>
+      <div class="chip-list" id="station-filters">
+        <label class="chip"><input type="checkbox" data-station-cat="hub" checked><span class="swatch" style="background:#F59E0B"></span>枢纽中心 hub</label>
+        <label class="chip"><input type="checkbox" data-station-cat="warehouse" checked><span class="swatch" style="background:#38BDF8"></span>仓储站 warehouse</label>
+        <label class="chip"><input type="checkbox" data-station-cat="dock" checked><span class="swatch" style="background:#34D399"></span>装卸口 dock</label>
+      </div>
+    </div>
+    <div class="filter-group">
+      <h2>线路分类筛选（多选）</h2>
+      <div class="chip-list" id="route-filters">
+        <label class="chip"><input type="checkbox" data-route-cat="trunk" checked><span class="swatch" style="background:#38BDF8"></span>干线 trunk</label>
+        <label class="chip"><input type="checkbox" data-route-cat="feeder" checked><span class="swatch" style="background:#64748B"></span>支线 feeder</label>
+        <label class="chip"><input type="checkbox" data-route-cat="express" checked><span class="swatch" style="background:#F59E0B"></span>快线 express</label>
+      </div>
+    </div>
+    <button type="button" class="reset-btn" id="reset-btn">重置视图</button>
+  </section>
+
+  <div class="stage" id="stage">
+    <svg id="map" viewBox="0 0 960 600" role="img" aria-label="星澜智造园区物流配送拓扑地图，可点击站点与线路查看相邻通路">
+      <defs>
+        <pattern id="grid-minor" width="40" height="40" patternUnits="userSpaceOnUse">
+          <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1E2F49" stroke-width="0.7" opacity="0.55"/>
+        </pattern>
+        <pattern id="grid-major" width="120" height="120" patternUnits="userSpaceOnUse">
+          <path d="M 120 0 L 0 0 0 120" fill="none" stroke="#1E2F49" stroke-width="1.2" opacity="0.9"/>
+        </pattern>
+        <linearGradient id="block-fill" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#1B2B45"/>
+          <stop offset="100%" stop-color="#142035"/>
+        </linearGradient>
+        <radialGradient id="hub-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+          <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+        </radialGradient>
+        <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="3.5" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="cargo-glow" x="-120%" y="-120%" width="340%" height="340%">
+          <feGaussianBlur stdDeviation="3" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+
+      <g id="base-layer">
+        <rect id="map-bg" x="0" y="0" width="960" height="600" fill="#0B1220"/>
+        <rect x="0" y="0" width="960" height="600" fill="url(#grid-minor)" pointer-events="none"/>
+        <rect x="0" y="0" width="960" height="600" fill="url(#grid-major)" pointer-events="none"/>
+        <path d="M 72 62 L 888 62 Q 912 62 912 86 L 912 514 Q 912 538 888 538 L 72 538 Q 48 538 48 514 L 48 86 Q 48 62 72 62 Z"
+              fill="none" stroke="#28405F" stroke-width="1.6" stroke-dasharray="10 6" opacity="0.8" pointer-events="none"/>
+        <circle cx="480" cy="300" r="250" fill="url(#hub-glow)" pointer-events="none"/>
+        <g fill="#12352E" stroke="#1E594A" stroke-width="1" opacity="0.85" pointer-events="none">
+          <path d="M 62 76 Q 110 70 140 96 Q 178 128 152 178 Q 122 214 74 198 Q 52 168 62 76 Z"/>
+          <path d="M 840 454 Q 896 440 906 486 Q 902 528 858 528 Q 824 516 840 454 Z"/>
+          <ellipse cx="480" cy="66" rx="76" ry="18"/>
+        </g>
+        <g fill="#0E3449" stroke="#1D6380" stroke-width="1.2" opacity="0.9" pointer-events="none">
+          <path d="M 66 420 Q 94 390 128 404 Q 146 434 118 462 Q 86 472 66 446 Z"/>
+          <path d="M 786 76 Q 836 66 862 92 Q 874 124 842 142 Q 796 146 778 114 Z"/>
+        </g>
+        <g fill="none" stroke="#2A7C9B" stroke-width="0.8" opacity="0.5" pointer-events="none">
+          <path d="M 80 428 Q 102 414 124 426"/><path d="M 80 442 Q 104 430 126 442"/>
+          <path d="M 794 96 Q 824 86 850 100"/><path d="M 796 110 Q 824 102 850 116"/>
+        </g>
+        <g pointer-events="none">
+          <rect x="168" y="84" width="270" height="180" rx="16" fill="url(#block-fill)" stroke="#2A3E5C" stroke-width="1"/>
+          <rect x="116" y="352" width="300" height="164" rx="16" fill="url(#block-fill)" stroke="#2A3E5C" stroke-width="1"/>
+          <rect x="528" y="88" width="300" height="180" rx="16" fill="url(#block-fill)" stroke="#2A3E5C" stroke-width="1"/>
+          <rect x="548" y="352" width="296" height="164" rx="16" fill="url(#block-fill)" stroke="#2A3E5C" stroke-width="1"/>
+          <rect x="398" y="238" width="164" height="124" rx="20" fill="#17243A" stroke="#33547A" stroke-width="1.2"/>
+          <g fill="#94A3B8" font-size="11" letter-spacing="2" opacity="0.65">
+            <text x="184" y="250" paint-order="stroke" stroke="#0F1A2B" stroke-width="4" stroke-linejoin="round">生产区 / PRODUCTION</text>
+            <text x="132" y="374" paint-order="stroke" stroke="#0F1A2B" stroke-width="4" stroke-linejoin="round">仓储区 / WAREHOUSE</text>
+            <text x="544" y="110" paint-order="stroke" stroke="#0F1A2B" stroke-width="4" stroke-linejoin="round">研发区 / R&amp;D</text>
+            <text x="564" y="470" paint-order="stroke" stroke="#0F1A2B" stroke-width="4" stroke-linejoin="round">发运区 / DISPATCH</text>
+            <text x="412" y="350" paint-order="stroke" stroke="#0F1A2B" stroke-width="4" stroke-linejoin="round">中央枢纽区</text>
+          </g>
+        </g>
+        <g id="roads-layer" fill="none" stroke="#22344F" stroke-width="13" stroke-linecap="round" opacity="0.55" pointer-events="none">
+          <path d="M 480 300 Q 390 190 300 110"/><path d="M 480 300 Q 590 190 700 120"/>
+          <path d="M 480 300 Q 660 290 820 260"/><path d="M 130 320 Q 160 410 220 470 Q 340 500 470 510"/>
+          <path d="M 470 510 Q 620 510 760 460 Q 810 370 820 260"/>
+          <path d="M 600 240 Q 620 320 620 400 Q 700 420 760 460"/>
+        </g>
+      </g>
+
+      <g id="routes-layer">
+      <path id="R01" class="route route--trunk" d="M 480 300 Q 390 190 300 110" data-route="R01" tabindex="0" role="button" aria-label="线路 R01 中央—北门干线，干线，连接 S01 与 S02" aria-pressed="false"/>
+      <path id="R02" class="route route--trunk" d="M 480 300 Q 590 190 700 120" data-route="R02" tabindex="0" role="button" aria-label="线路 R02 中央—东北干线，干线，连接 S01 与 S03" aria-pressed="false"/>
+      <path id="R03" class="route route--trunk" d="M 480 300 Q 660 290 820 260" data-route="R03" tabindex="0" role="button" aria-label="线路 R03 中央—东环干线，干线，连接 S01 与 S04" aria-pressed="false"/>
+      <path id="R04" class="route route--feeder" d="M 300 110 Q 250 130 210 160" data-route="R04" tabindex="0" role="button" aria-label="线路 R04 北门—西北支线，支线，连接 S02 与 S09" aria-pressed="false"/>
+      <path id="R05" class="route route--feeder" d="M 210 160 Q 160 230 130 320" data-route="R05" tabindex="0" role="button" aria-label="线路 R05 西北—西装卸支线，支线，连接 S09 与 S08" aria-pressed="false"/>
+      <path id="R06" class="route route--feeder" d="M 130 320 Q 160 410 220 470" data-route="R06" tabindex="0" role="button" aria-label="线路 R06 西装卸—西南支线，支线，连接 S08 与 S07" aria-pressed="false"/>
+      <path id="R07" class="route route--feeder" d="M 220 470 Q 340 500 470 510" data-route="R07" tabindex="0" role="button" aria-label="线路 R07 西南—南门支线，支线，连接 S07 与 S06" aria-pressed="false"/>
+      <path id="R08" class="route route--trunk" d="M 470 510 Q 620 510 760 460" data-route="R08" tabindex="0" role="button" aria-label="线路 R08 南门—东南干线，干线，连接 S06 与 S05" aria-pressed="false"/>
+      <path id="R09" class="route route--feeder" d="M 760 460 Q 810 370 820 260" data-route="R09" tabindex="0" role="button" aria-label="线路 R09 东南—东环支线，支线，连接 S05 与 S04" aria-pressed="false"/>
+      <path id="R10" class="route route--express" d="M 480 300 Q 540 250 600 240" data-route="R10" tabindex="0" role="button" aria-label="线路 R10 中央—研发快线，快线，连接 S01 与 S10" aria-pressed="false"/>
+      <path id="R11" class="route route--express" d="M 600 240 Q 620 320 620 400" data-route="R11" tabindex="0" role="button" aria-label="线路 R11 研发—发运快线，快线，连接 S10 与 S12" aria-pressed="false"/>
+      <path id="R12" class="route route--feeder" d="M 480 300 Q 410 350 350 380" data-route="R12" tabindex="0" role="button" aria-label="线路 R12 中央—冷链支线，支线，连接 S01 与 S11" aria-pressed="false"/>
+      <path id="R13" class="route route--feeder" d="M 350 380 Q 410 460 470 510" data-route="R13" tabindex="0" role="button" aria-label="线路 R13 冷链—南门支线，支线，连接 S11 与 S06" aria-pressed="false"/>
+      <path id="R14" class="route route--express" d="M 620 400 Q 700 420 760 460" data-route="R14" tabindex="0" role="button" aria-label="线路 R14 发运—东南快线，快线，连接 S12 与 S05" aria-pressed="false"/>
+      </g>
+      <g id="flow-layer" pointer-events="none">
+      <path class="route-flow route-flow--trunk" d="M 480 300 Q 390 190 300 110" data-route="R01"/>
+      <path class="route-flow route-flow--trunk" d="M 480 300 Q 590 190 700 120" data-route="R02"/>
+      <path class="route-flow route-flow--trunk" d="M 480 300 Q 660 290 820 260" data-route="R03"/>
+      <path class="route-flow route-flow--feeder" d="M 300 110 Q 250 130 210 160" data-route="R04"/>
+      <path class="route-flow route-flow--feeder" d="M 210 160 Q 160 230 130 320" data-route="R05"/>
+      <path class="route-flow route-flow--feeder" d="M 130 320 Q 160 410 220 470" data-route="R06"/>
+      <path class="route-flow route-flow--feeder" d="M 220 470 Q 340 500 470 510" data-route="R07"/>
+      <path class="route-flow route-flow--trunk" d="M 470 510 Q 620 510 760 460" data-route="R08"/>
+      <path class="route-flow route-flow--feeder" d="M 760 460 Q 810 370 820 260" data-route="R09"/>
+      <path class="route-flow route-flow--express" d="M 480 300 Q 540 250 600 240" data-route="R10"/>
+      <path class="route-flow route-flow--express" d="M 600 240 Q 620 320 620 400" data-route="R11"/>
+      <path class="route-flow route-flow--feeder" d="M 480 300 Q 410 350 350 380" data-route="R12"/>
+      <path class="route-flow route-flow--feeder" d="M 350 380 Q 410 460 470 510" data-route="R13"/>
+      <path class="route-flow route-flow--express" d="M 620 400 Q 700 420 760 460" data-route="R14"/>
+      </g>
+      <g id="hit-layer">
+      <path class="route-hit" d="M 480 300 Q 390 190 300 110" data-route="R01"/>
+      <path class="route-hit" d="M 480 300 Q 590 190 700 120" data-route="R02"/>
+      <path class="route-hit" d="M 480 300 Q 660 290 820 260" data-route="R03"/>
+      <path class="route-hit" d="M 300 110 Q 250 130 210 160" data-route="R04"/>
+      <path class="route-hit" d="M 210 160 Q 160 230 130 320" data-route="R05"/>
+      <path class="route-hit" d="M 130 320 Q 160 410 220 470" data-route="R06"/>
+      <path class="route-hit" d="M 220 470 Q 340 500 470 510" data-route="R07"/>
+      <path class="route-hit" d="M 470 510 Q 620 510 760 460" data-route="R08"/>
+      <path class="route-hit" d="M 760 460 Q 810 370 820 260" data-route="R09"/>
+      <path class="route-hit" d="M 480 300 Q 540 250 600 240" data-route="R10"/>
+      <path class="route-hit" d="M 600 240 Q 620 320 620 400" data-route="R11"/>
+      <path class="route-hit" d="M 480 300 Q 410 350 350 380" data-route="R12"/>
+      <path class="route-hit" d="M 350 380 Q 410 460 470 510" data-route="R13"/>
+      <path class="route-hit" d="M 620 400 Q 700 420 760 460" data-route="R14"/>
+      </g>
+      <g id="motion-layer" pointer-events="none">
+      <circle class="cargo-dot" data-route="R01" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="0.00s"><mpath href="#R01"/></animateMotion></circle>
+      <circle class="cargo-dot" data-route="R02" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="0.35s"><mpath href="#R02"/></animateMotion></circle>
+      <circle class="cargo-dot" data-route="R03" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="0.70s"><mpath href="#R03"/></animateMotion></circle>
+      <circle class="cargo-dot" data-route="R04" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="1.05s"><mpath href="#R04"/></animateMotion></circle>
+      <circle class="cargo-dot" data-route="R05" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="0.00s"><mpath href="#R05"/></animateMotion></circle>
+      <circle class="cargo-dot" data-route="R06" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="0.35s"><mpath href="#R06"/></animateMotion></circle>
+      <circle class="cargo-dot" data-route="R07" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="0.70s"><mpath href="#R07"/></animateMotion></circle>
+      <circle class="cargo-dot" data-route="R08" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="1.05s"><mpath href="#R08"/></animateMotion></circle>
+      <circle class="cargo-dot" data-route="R09" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="0.00s"><mpath href="#R09"/></animateMotion></circle>
+      <circle class="cargo-dot" data-route="R10" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="0.35s"><mpath href="#R10"/></animateMotion></circle>
+      <circle class="cargo-dot" data-route="R11" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="0.70s"><mpath href="#R11"/></animateMotion></circle>
+      <circle class="cargo-dot" data-route="R12" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="1.05s"><mpath href="#R12"/></animateMotion></circle>
+      <circle class="cargo-dot" data-route="R13" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="0.00s"><mpath href="#R13"/></animateMotion></circle>
+      <circle class="cargo-dot" data-route="R14" r="4.5" fill="#F8FAFC" filter="url(#cargo-glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="0.35s"><mpath href="#R14"/></animateMotion></circle>
+      </g>
+      <g id="stations-layer">
+      <g class="station station--hub" data-station="S01" tabindex="0" role="button" aria-label="站点 S01 中央枢纽，枢纽中心，吞吐权重 100，连接 5 条线路" aria-pressed="false">
+        <circle class="station-halo" cx="480" cy="300" r="19"/>
+        <circle id="S01" class="station-core" cx="480" cy="300" r="11"/>
+        <text class="station-label" x="480" y="274" text-anchor="middle">中央枢纽</text>
+      </g>
+      <g class="station station--warehouse" data-station="S02" tabindex="0" role="button" aria-label="站点 S02 北门仓，仓储站，吞吐权重 72，连接 3 条线路" aria-pressed="false">
+        <circle class="station-halo" cx="300" cy="110" r="15"/>
+        <circle id="S02" class="station-core" cx="300" cy="110" r="8"/>
+        <text class="station-label" x="300" y="86" text-anchor="middle">北门仓</text>
+      </g>
+      <g class="station station--dock" data-station="S03" tabindex="0" role="button" aria-label="站点 S03 东北装卸口，装卸口，吞吐权重 58，连接 1 条线路" aria-pressed="false">
+        <circle class="station-halo" cx="700" cy="120" r="14"/>
+        <circle id="S03" class="station-core" cx="700" cy="120" r="7"/>
+        <text class="station-label" x="700" y="96" text-anchor="middle">东北装卸口</text>
+      </g>
+      <g class="station station--warehouse" data-station="S04" tabindex="0" role="button" aria-label="站点 S04 东环仓，仓储站，吞吐权重 80，连接 3 条线路" aria-pressed="false">
+        <circle class="station-halo" cx="820" cy="260" r="15"/>
+        <circle id="S04" class="station-core" cx="820" cy="260" r="8"/>
+        <text class="station-label" x="838" y="264" text-anchor="start">东环仓</text>
+      </g>
+      <g class="station station--dock" data-station="S05" tabindex="0" role="button" aria-label="站点 S05 东南装卸口，装卸口，吞吐权重 64，连接 3 条线路" aria-pressed="false">
+        <circle class="station-halo" cx="760" cy="460" r="14"/>
+        <circle id="S05" class="station-core" cx="760" cy="460" r="7"/>
+        <text class="station-label" x="760" y="490" text-anchor="middle">东南装卸口</text>
+      </g>
+      <g class="station station--hub" data-station="S06" tabindex="0" role="button" aria-label="站点 S06 南门枢纽，枢纽中心，吞吐权重 92，连接 4 条线路" aria-pressed="false">
+        <circle class="station-halo" cx="470" cy="510" r="19"/>
+        <circle id="S06" class="station-core" cx="470" cy="510" r="11"/>
+        <text class="station-label" x="470" y="540" text-anchor="middle">南门枢纽</text>
+      </g>
+      <g class="station station--warehouse" data-station="S07" tabindex="0" role="button" aria-label="站点 S07 西南仓，仓储站，吞吐权重 70，连接 2 条线路" aria-pressed="false">
+        <circle class="station-halo" cx="220" cy="470" r="15"/>
+        <circle id="S07" class="station-core" cx="220" cy="470" r="8"/>
+        <text class="station-label" x="220" y="500" text-anchor="middle">西南仓</text>
+      </g>
+      <g class="station station--dock" data-station="S08" tabindex="0" role="button" aria-label="站点 S08 西装卸口，装卸口，吞吐权重 55，连接 2 条线路" aria-pressed="false">
+        <circle class="station-halo" cx="130" cy="320" r="14"/>
+        <circle id="S08" class="station-core" cx="130" cy="320" r="7"/>
+        <text class="station-label" x="130" y="352" text-anchor="middle">西装卸口</text>
+      </g>
+      <g class="station station--warehouse" data-station="S09" tabindex="0" role="button" aria-label="站点 S09 西北仓，仓储站，吞吐权重 68，连接 2 条线路" aria-pressed="false">
+        <circle class="station-halo" cx="210" cy="160" r="15"/>
+        <circle id="S09" class="station-core" cx="210" cy="160" r="8"/>
+        <text class="station-label" x="210" y="136" text-anchor="middle">西北仓</text>
+      </g>
+      <g class="station station--dock" data-station="S10" tabindex="0" role="button" aria-label="站点 S10 研发楼配载点，装卸口，吞吐权重 48，连接 2 条线路" aria-pressed="false">
+        <circle class="station-halo" cx="600" cy="240" r="14"/>
+        <circle id="S10" class="station-core" cx="600" cy="240" r="7"/>
+        <text class="station-label" x="620" y="230" text-anchor="start">研发楼配载点</text>
+      </g>
+      <g class="station station--warehouse" data-station="S11" tabindex="0" role="button" aria-label="站点 S11 冷链仓，仓储站，吞吐权重 76，连接 2 条线路" aria-pressed="false">
+        <circle class="station-halo" cx="350" cy="380" r="15"/>
+        <circle id="S11" class="station-core" cx="350" cy="380" r="8"/>
+        <text class="station-label" x="330" y="410" text-anchor="end">冷链仓</text>
+      </g>
+      <g class="station station--dock" data-station="S12" tabindex="0" role="button" aria-label="站点 S12 成品发运口，装卸口，吞吐权重 85，连接 2 条线路" aria-pressed="false">
+        <circle class="station-halo" cx="620" cy="400" r="14"/>
+        <circle id="S12" class="station-core" cx="620" cy="400" r="7"/>
+        <text class="station-label" x="620" y="432" text-anchor="middle">成品发运口</text>
+      </g>
+      </g>
+    </svg>
+    <div class="tooltip" id="tooltip" role="tooltip" aria-hidden="true"></div>
+  </div>
+
+  <div class="legend" aria-label="图例">
+    <div class="legend-group">
+      <strong>线路</strong>
+      <span class="legend-item"><span class="legend-line" style="background:#38BDF8"></span>干线 trunk</span>
+      <span class="legend-item"><span class="legend-line" style="background:#64748B"></span>支线 feeder</span>
+      <span class="legend-item"><span class="legend-line" style="background:#F59E0B"></span>快线 express</span>
+    </div>
+    <div class="legend-group">
+      <strong>站点</strong>
+      <span class="legend-item"><span class="legend-dot" style="background:#F59E0B"></span>枢纽中心 hub</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#38BDF8"></span>仓储站 warehouse</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#34D399"></span>装卸口 dock</span>
+    </div>
+  </div>
+
+  <div class="status" id="status" aria-live="polite"></div>
+  <p class="hint">点击站点或线路高亮相邻通路，再次点击同一元素或画布空白处取消；悬停/聚焦站点查看详情；支持键盘 Tab 与 Enter / Space 操作。</p>
+</div>
+
+<script id="map-data" type="application/json">
+{
+  "meta": {
+    "title": "星澜智造园区 · 物流配送 SVG 拓扑地图可视化",
+    "scenario": "地图可视化（Visual Coding SVG 与动画）",
+    "difficulty": "中等",
+    "viewBox": "0 0 960 600",
+    "coordinate_system": "像素坐标，左上角为原点，单位 px",
+    "license": "CC0-1.0"
+  },
+  "stations": [
+    {"id": "S01", "name": "中央枢纽", "category": "hub", "x": 480, "y": 300, "throughput": 100},
+    {"id": "S02", "name": "北门仓", "category": "warehouse", "x": 300, "y": 110, "throughput": 72},
+    {"id": "S03", "name": "东北装卸口", "category": "dock", "x": 700, "y": 120, "throughput": 58},
+    {"id": "S04", "name": "东环仓", "category": "warehouse", "x": 820, "y": 260, "throughput": 80},
+    {"id": "S05", "name": "东南装卸口", "category": "dock", "x": 760, "y": 460, "throughput": 64},
+    {"id": "S06", "name": "南门枢纽", "category": "hub", "x": 470, "y": 510, "throughput": 92},
+    {"id": "S07", "name": "西南仓", "category": "warehouse", "x": 220, "y": 470, "throughput": 70},
+    {"id": "S08", "name": "西装卸口", "category": "dock", "x": 130, "y": 320, "throughput": 55},
+    {"id": "S09", "name": "西北仓", "category": "warehouse", "x": 210, "y": 160, "throughput": 68},
+    {"id": "S10", "name": "研发楼配载点", "category": "dock", "x": 600, "y": 240, "throughput": 48},
+    {"id": "S11", "name": "冷链仓", "category": "warehouse", "x": 350, "y": 380, "throughput": 76},
+    {"id": "S12", "name": "成品发运口", "category": "dock", "x": 620, "y": 400, "throughput": 85}
+  ],
+  "routes": [
+    {"id": "R01", "name": "中央—北门干线", "category": "trunk", "from": "S01", "to": "S02", "d": "M 480 300 Q 390 190 300 110"},
+    {"id": "R02", "name": "中央—东北干线", "category": "trunk", "from": "S01", "to": "S03", "d": "M 480 300 Q 590 190 700 120"},
+    {"id": "R03", "name": "中央—东环干线", "category": "trunk", "from": "S01", "to": "S04", "d": "M 480 300 Q 660 290 820 260"},
+    {"id": "R04", "name": "北门—西北支线", "category": "feeder", "from": "S02", "to": "S09", "d": "M 300 110 Q 250 130 210 160"},
+    {"id": "R05", "name": "西北—西装卸支线", "category": "feeder", "from": "S09", "to": "S08", "d": "M 210 160 Q 160 230 130 320"},
+    {"id": "R06", "name": "西装卸—西南支线", "category": "feeder", "from": "S08", "to": "S07", "d": "M 130 320 Q 160 410 220 470"},
+    {"id": "R07", "name": "西南—南门支线", "category": "feeder", "from": "S07", "to": "S06", "d": "M 220 470 Q 340 500 470 510"},
+    {"id": "R08", "name": "南门—东南干线", "category": "trunk", "from": "S06", "to": "S05", "d": "M 470 510 Q 620 510 760 460"},
+    {"id": "R09", "name": "东南—东环支线", "category": "feeder", "from": "S05", "to": "S04", "d": "M 760 460 Q 810 370 820 260"},
+    {"id": "R10", "name": "中央—研发快线", "category": "express", "from": "S01", "to": "S10", "d": "M 480 300 Q 540 250 600 240"},
+    {"id": "R11", "name": "研发—发运快线", "category": "express", "from": "S10", "to": "S12", "d": "M 600 240 Q 620 320 620 400"},
+    {"id": "R12", "name": "中央—冷链支线", "category": "feeder", "from": "S01", "to": "S11", "d": "M 480 300 Q 410 350 350 380"},
+    {"id": "R13", "name": "冷链—南门支线", "category": "feeder", "from": "S11", "to": "S06", "d": "M 350 380 Q 410 460 470 510"},
+    {"id": "R14", "name": "发运—东南快线", "category": "express", "from": "S12", "to": "S05", "d": "M 620 400 Q 700 420 760 460"}
+  ]
+}
+</script>
+<script>
+(function () {
+  "use strict";
+  const DATA = JSON.parse(document.getElementById("map-data").textContent);
+  const STATIONS = DATA.stations;
+  const ROUTES = DATA.routes;
+  const STATION_CATS = { hub: "枢纽中心", warehouse: "仓储站", dock: "装卸口" };
+  const ROUTE_CATS = { trunk: "干线", feeder: "支线", express: "快线" };
+  const SC = { hub: "#F59E0B", warehouse: "#38BDF8", dock: "#34D399" };
+  const byId = new Map(STATIONS.map(s => [s.id, s]));
+  const routeById = new Map(ROUTES.map(r => [r.id, r]));
+  const linksOf = id => ROUTES.filter(r => r.from === id || r.to === id);
+
+  const svg = document.getElementById("map");
+  const stage = document.getElementById("stage");
+  const tooltip = document.getElementById("tooltip");
+  const statusEl = document.getElementById("status");
+  const stationEls = new Map(STATIONS.map(s => [s.id, document.querySelector('[data-station="' + s.id + '"]')]));
+  const routeEls = new Map(ROUTES.map(r => [r.id, document.getElementById(r.id)]));
+  const flowEls = new Map(ROUTES.map(r => [r.id, document.querySelector('.route-flow[data-route="' + r.id + '"]')]));
+  const hitEls = new Map(ROUTES.map(r => [r.id, document.querySelector('.route-hit[data-route="' + r.id + '"]')]));
+  const dotEls = new Map(ROUTES.map(r => [r.id, document.querySelector('.cargo-dot[data-route="' + r.id + '"]')]));
+
+  const stationFilters = new Set(Object.keys(STATION_CATS));
+  const routeFilters = new Set(Object.keys(ROUTE_CATS));
+  let selection = null;
+
+  // 顶部统计条（全部由同源数据计算）
+  const totalThroughput = STATIONS.reduce((sum, s) => sum + s.throughput, 0);
+  const stats = [
+    [STATIONS.length, "站点总数"],
+    [ROUTES.length, "线路总数"],
+    [STATIONS.filter(s => s.category === "hub").length, "枢纽中心"],
+    [ROUTES.filter(r => r.category === "trunk").length, "干线"],
+    [ROUTES.filter(r => r.category === "feeder").length, "支线"],
+    [ROUTES.filter(r => r.category === "express").length, "快线"],
+    [totalThroughput, "吞吐权重合计"]
+  ];
+  document.getElementById("stats").innerHTML = stats
+    .map(([v, k]) => '<div class="stat"><b>' + v + '</b><span>' + k + '</span></div>')
+    .join("");
+
+  function activeSet() {
+    const routes = new Set();
+    const stations = new Set();
+    if (!selection) return { routes, stations };
+    if (selection.type === "station") {
+      linksOf(selection.id).forEach(r => {
+        routes.add(r.id);
+        stations.add(r.from);
+        stations.add(r.to);
+      });
+      stations.add(selection.id);
+    } else {
+      const r = routeById.get(selection.id);
+      if (r) { routes.add(r.id); stations.add(r.from); stations.add(r.to); }
+    }
+    return { routes, stations };
+  }
+
+  function render() {
+    const active = activeSet();
+    const hasSel = !!selection;
+    ROUTES.forEach(r => {
+      const catOk = routeFilters.has(r.category);
+      const isActive = active.routes.has(r.id);
+      const highlight = hasSel && catOk && isActive;
+      const dim = !catOk || (hasSel && !isActive);
+      const path = routeEls.get(r.id);
+      const flow = flowEls.get(r.id);
+      path.classList.toggle("is-filtered", !catOk);
+      path.classList.toggle("is-dim", dim && catOk);
+      path.classList.toggle("is-highlight", highlight);
+      path.setAttribute("aria-pressed", highlight ? "true" : "false");
+      flow.classList.toggle("is-filtered", !catOk);
+      flow.classList.toggle("is-dim", dim && catOk);
+      flow.classList.toggle("is-flowing", catOk && (hasSel ? isActive : r.category === "trunk"));
+      hitEls.get(r.id).classList.toggle("is-filtered", !catOk);
+      dotEls.get(r.id).classList.toggle("is-active", catOk && (hasSel ? isActive : r.category === "trunk"));
+    });
+    STATIONS.forEach(s => {
+      const catOk = stationFilters.has(s.category);
+      const isActive = active.stations.has(s.id);
+      const highlight = hasSel && catOk && isActive;
+      const dim = !catOk || (hasSel && !isActive);
+      const el = stationEls.get(s.id);
+      el.classList.toggle("is-filtered", !catOk);
+      el.classList.toggle("is-dim", dim && catOk);
+      el.classList.toggle("is-highlight", highlight);
+      el.setAttribute("aria-pressed", highlight ? "true" : "false");
+    });
+    if (!hasSel) {
+      statusEl.innerHTML = "<span>当前状态：<b>全览模式</b></span><span>货运光点沿 4 条干线循环（3.0s）</span>";
+    } else if (selection.type === "station") {
+      const s = byId.get(selection.id);
+      statusEl.innerHTML = "<span>已高亮站点：<b>" + s.id + " " + s.name + "</b></span><span>相邻线路 " +
+        active.routes.size + " 条 · 关联站点 " + active.stations.size + " 个</span>";
+    } else {
+      const r = routeById.get(selection.id);
+      statusEl.innerHTML = "<span>已高亮线路：<b>" + r.id + " " + r.name + "</b></span><span>连接 " +
+        r.from + " 与 " + r.to + "</span>";
+    }
+  }
+
+  function toggleSelection(type, id) {
+    if (selection && selection.type === type && selection.id === id) selection = null;
+    else selection = { type: type, id: id };
+    render();
+  }
+
+  svg.addEventListener("click", function (e) {
+    const st = e.target.closest("[data-station]");
+    if (st) { toggleSelection("station", st.getAttribute("data-station")); return; }
+    const rt = e.target.closest("[data-route]");
+    if (rt) { toggleSelection("route", rt.getAttribute("data-route")); return; }
+    if (selection) { selection = null; render(); }
+  });
+
+  document.querySelectorAll('#map [tabindex="0"]').forEach(el => {
+    el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
+        e.preventDefault();
+        if (el.hasAttribute("data-station")) toggleSelection("station", el.getAttribute("data-station"));
+        else if (el.hasAttribute("data-route")) toggleSelection("route", el.getAttribute("data-route"));
+      }
+    });
+  });
+
+  function hideTooltip() {
+    tooltip.classList.remove("is-visible");
+    tooltip.setAttribute("aria-hidden", "true");
+    delete tooltip.dataset.station;
+  }
+
+  function showTooltip(id) {
+    const s = byId.get(id);
+    if (!s || !stationFilters.has(s.category)) return;
+    const links = linksOf(id);
+    tooltip.dataset.station = id;
+    tooltip.innerHTML =
+      '<div class="tt-title"><span class="tt-dot" style="background:' + SC[s.category] + '"></span>' +
+      s.name + '<span class="tt-id">' + s.id + '</span></div>' +
+      '<dl><dt>分类</dt><dd>' + STATION_CATS[s.category] + ' (' + s.category + ')</dd>' +
+      '<dt>吞吐权重</dt><dd>' + s.throughput + ' / 100</dd>' +
+      '<dt>连接线路</dt><dd>' + links.length + ' 条</dd>' +
+      '<dt>线路编号</dt><dd>' + (links.map(r => r.id).join(" · ") || "无") + '</dd></dl>';
+    tooltip.classList.add("is-visible");
+    tooltip.setAttribute("aria-hidden", "false");
+    positionTooltip(id);
+  }
+
+  function positionTooltip(id) {
+    const circle = document.getElementById(id);
+    if (!circle || !tooltip.classList.contains("is-visible")) return;
+    const cr = circle.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    const cx = cr.left - sr.left + cr.width / 2;
+    const cy = cr.top - sr.top + cr.height / 2;
+    const r = cr.width / 2;
+    const tw = tooltip.offsetWidth;
+    const th = tooltip.offsetHeight;
+    const pad = 8;
+    const gap = 14;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+    const candidates = [
+      [cx + r + gap, cy - th / 2],
+      [cx - r - gap - tw, cy - th / 2],
+      [cx - tw / 2, cy + r + gap],
+      [cx - tw / 2, cy - r - gap - th]
+    ];
+    let best = null;
+    for (const [x, y] of candidates) {
+      const px = clamp(x, pad, Math.max(pad, sr.width - tw - pad));
+      const py = clamp(y, pad, Math.max(pad, sr.height - th - pad));
+      const overlaps = px < cx + r + 3 && px + tw > cx - r - 3 && py < cy + r + 3 && py + th > cy - r - 3;
+      if (!overlaps) { best = [px, py]; break; }
+      if (!best) best = [px, py];
+    }
+    tooltip.style.left = best[0] + "px";
+    tooltip.style.top = best[1] + "px";
+  }
+
+  stationEls.forEach((el, id) => {
+    el.addEventListener("mouseenter", () => showTooltip(id));
+    el.addEventListener("mousemove", () => { if (tooltip.dataset.station === id) positionTooltip(id); });
+    el.addEventListener("mouseleave", () => { if (document.activeElement !== el) hideTooltip(); });
+    el.addEventListener("focus", () => showTooltip(id));
+    el.addEventListener("blur", hideTooltip);
+  });
+
+  document.querySelectorAll("[data-station-cat]").forEach(input => {
+    input.addEventListener("change", () => {
+      const cat = input.getAttribute("data-station-cat");
+      if (input.checked) stationFilters.add(cat); else stationFilters.delete(cat);
+      if (tooltip.dataset.station && !stationFilters.has(byId.get(tooltip.dataset.station).category)) hideTooltip();
+      render();
+    });
+  });
+  document.querySelectorAll("[data-route-cat]").forEach(input => {
+    input.addEventListener("change", () => {
+      const cat = input.getAttribute("data-route-cat");
+      if (input.checked) routeFilters.add(cat); else routeFilters.delete(cat);
+      render();
+    });
+  });
+  document.getElementById("reset-btn").addEventListener("click", () => {
+    selection = null;
+    document.querySelectorAll("[data-station-cat], [data-route-cat]").forEach(cb => { cb.checked = true; });
+    stationFilters.clear(); Object.keys(STATION_CATS).forEach(c => stationFilters.add(c));
+    routeFilters.clear(); Object.keys(ROUTE_CATS).forEach(c => routeFilters.add(c));
+    hideTooltip();
+    render();
+  });
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let lastReduced = null;
+  function syncMotion() {
+    const on = reduced.matches;
+    if (on === lastReduced) return;
+    lastReduced = on;
+    if (on) svg.pauseAnimations();
+    else svg.unpauseAnimations();
+  }
+  if (reduced.addEventListener) reduced.addEventListener("change", syncMotion);
+  function watchMotion() { syncMotion(); requestAnimationFrame(watchMotion); }
+  watchMotion();
+  render();
+})();
+</script>
+</body>
+</html>
